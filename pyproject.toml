@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "h3-ane-mlx"
+version = "0.1.0"
+description = "Opt-in ANE and GPU acceleration for Phosphene H3 on Apple M4"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.scripts]
+h3ane = "h3ane.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/XMQSVIP/h3-ane-mlx"
+
+[tool.setuptools]
+packages = ["h3ane"]
+
+[tool.setuptools.package-data]
+h3ane = ["sources/*.m", "sources/*.c", "sources/*.py"]
+
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I","B"]
