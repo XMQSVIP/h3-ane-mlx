@@ -1,0 +1,76 @@
+{
+  "streams": [
+    {
+      "codec_name": "h264",
+      "codec_type": "video",
+      "width": 768,
+      "height": 448,
+      "avg_frame_rate": "24/1",
+      "duration": "5.000000",
+      "nb_read_frames": "120"
+    },
+    {
+      "codec_name": "aac",
+      "codec_type": "audio",
+      "sample_rate": "32000",
+      "avg_frame_rate": "0/0",
+      "duration": "5.000000",
+      "nb_read_frames": "157"
+    }
+  ],
+  "hashes": [
+    "e90736d565466c1d86ddc1d33d3b3aad4f9d478fd3550f78aacbd4f04badc1f7",
+    "6f7fc26b4a1b1f2f465a7b3bf433b1ee5e528b22e7315264738e2cb51242fd7c"
+  ],
+  "audio_rows": {
+    "relative_l2": 0.027735202466217152,
+    "rms": [
+      0.5251584855371848,
+      0.5252367250720991
+    ]
+  },
+  "video_rows": {
+    "relative_l2": 0.14779751135671762,
+    "rms": [
+      1.0403022796952013,
+      1.041547755506446
+    ]
+  },
+  "audio": {
+    "seconds": 5.0,
+    "rms": [
+      0.024781378822255947,
+      0.024394343999314175
+    ],
+    "peak": [
+      0.1604844033718109,
+      0.1600959748029709
+    ],
+    "clipped": [
+      0,
+      0
+    ]
+  },
+  "frames": {
+    "ssim": 0.8553625885594445,
+    "mae": 5.5847250398504675,
+    "mse": 135.16993623763796,
+    "edge_ref": 44.03415873474393,
+    "edge_new": 43.89560709040831,
+    "luma_ref": 105.38253452289399,
+    "luma_new": 105.0423358721294,
+    "move_ref": 1.3095210558832908,
+    "move_new": 1.342798256035813,
+    "temporal_difference": 1.197975040460521,
+    "psnr_db": 26.822002519396023,
+    "min_ssim": 0.6759684388053532,
+    "worst": 118,
+    "max_move_frame": 51,
+    "repeats_ref": 0,
+    "p95_ref": 2.106366643996466,
+    "max_move_ref": 2.2166353370303202,
+    "repeats_new": 0,
+    "p95_new": 2.0962357578822544,
+    "max_move_new": 2.2884116466703865
+  }
+}

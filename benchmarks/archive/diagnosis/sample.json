@@ -1,0 +1,40 @@
+{
+  "streams": [
+    {
+      "codec_name": "h264",
+      "codec_type": "video",
+      "width": 768,
+      "height": 448,
+      "avg_frame_rate": "24/1",
+      "duration": "0.916667",
+      "nb_read_frames": "22"
+    },
+    {
+      "codec_name": "aac",
+      "codec_type": "audio",
+      "avg_frame_rate": "0/0",
+      "duration": "0.916656",
+      "nb_read_frames": "29"
+    }
+  ],
+  "sha256": "9a6187df6c30e1601e49268a04dad40546bbb2a81b13b08945b8ea10ad1dfcbd",
+  "seconds": 115.855,
+  "actual": {
+    "version": 1,
+    "status": "accelerated",
+    "frames": 22,
+    "dit": "ane_gpu",
+    "rows": 2541,
+    "ane_rows": 1344,
+    "ane_percent": 52.89,
+    "projections": 300,
+    "vae": "ane_gpu",
+    "vae_ane_tiles": 7,
+    "vae_calls": 252,
+    "vae_blocks": 36,
+    "temporal_groups": [
+      1
+    ]
+  },
+  "same_as_previous_optimized": true
+}

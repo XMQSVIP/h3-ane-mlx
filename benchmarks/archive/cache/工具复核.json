@@ -1,0 +1,27 @@
+{
+  "mode": "retained",
+  "runs": [
+    {
+      "input_index": 0,
+      "iteration": 1,
+      "seconds": 98.80701508396305,
+      "loads": 36,
+      "hits": 36,
+      "calls": 1764,
+      "peak_mlx_gib": 2.736099533736706,
+      "groups": [
+        4,
+        3
+      ],
+      "weights": {
+        "blocks": 36,
+        "block_mib": 128.1,
+        "block_loads": 72,
+        "gib_read": 9.0,
+        "read_ahead_hits": 72,
+        "wait_seconds": 0.0
+      },
+      "rgb_sha256": "f84d837d1912ee300290b186155b8ff5df5488331dc8e87b7a9906386e0a588b"
+    }
+  ]
+}
