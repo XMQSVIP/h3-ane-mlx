@@ -94,6 +94,8 @@ class Worker:
         self.packed_q6 = packed_q6
         self.fuse_adapter = packed_q6
         self.fused_outputs = 0
+        self.flash_attention = False
+        self.flash_calls = 0
         assert not packed_q6 or (metal_q6 and (rows, split) == (2541, 1344))
         self.metal_q6 = metal_q6
         self.defer_join = metal_q6

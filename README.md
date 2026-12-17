@@ -57,6 +57,10 @@ python3.12 -m venv .venv
 
 第二轮可用 `--packed-q6` 试验一次解出 16 个权重的 Metal 内核和 LoRA 输出融合。它与 `--metal-q6` 二选一，同样只在已验证的 22 帧形状下启用。[分层数据和短片结果](docs/packed-q6.md)
 
+## 五秒长序列注意力实验
+
+在 `render --seconds 5` 命令中加入 `--flash-attention`，可在 13,641 行、56 个头的形状下使用 H3 专用 Metal 注意力内核。保持默认 Q6 和 ANE 分工，回执中的 `flash_calls` 记录调用次数。详见[长序列测试及复测方法](docs/long-attention.md)。
+
 ## 工作原理
 
 1. 根据实际序列行数为 QKV 和 FC1 选择已编译的矩阵尺寸。CPU 预先解包 Q6，ANE 计算部分行，GPU 并行处理其余行。Metal 内核合并投影结果、LoRA 和激活。注意力仍计算完整序列。

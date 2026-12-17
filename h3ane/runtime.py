@@ -28,8 +28,14 @@ def transformer(worker, b, x, modulation, idx, rotary):
     q, k, v = fused(z, a.q_norm.weight, a.k_norm.weight, *rotary, headfirst=True)
     mx.async_eval(q, k, v)
     del z, h
-    t = mx.fast.scaled_dot_product_attention(q, k, v, scale=a.scale)
-    t = t.transpose(0, 2, 1, 3).reshape(1, n, 7168).astype(x.dtype)
+    if worker.flash_attention and a.scale == 128**-0.5:
+        from .flash import dense
+
+        t = dense(q, k, v, a.scale).reshape(1, n, 7168)
+        worker.flash_calls += 1
+    else:
+        t = mx.fast.scaled_dot_product_attention(q, k, v, scale=a.scale)
+        t = t.transpose(0, 2, 1, 3).reshape(1, n, 7168).astype(x.dtype)
     residual = worker.packed_residual(a.out_proj, t, x, idx, gate)
     x = (
         residual
@@ -71,6 +77,8 @@ def session(mod, record, data, *, variant="auto"):
                 data["metal_q6_calls"] = worker.q6_calls
             if worker.packed_q6:
                 data["fused_outputs"] = worker.fused_outputs
+            if variant == "flash_attention":
+                data["flash_calls"] = worker.flash_calls
             worker.close()
             worker = None
 
@@ -99,7 +107,16 @@ def session(mod, record, data, *, variant="auto"):
                         metal_q6=selected,
                         packed_q6=selected and variant == "packed_q6",
                     )
-                    if variant != "auto":
+                    if variant == "flash_attention":
+                        worker.flash_attention = (frames, n, m) == (
+                            124,
+                            13641,
+                            7216,
+                        ) and b.attn.scale == 128**-0.5
+                        data[variant] = (
+                            "enabled" if worker.flash_attention else "unsupported_shape"
+                        )
+                    elif variant != "auto":
                         data[variant] = "enabled" if selected else "unsupported_shape"
                     for width in (21504, 28672):
                         worker.load(m, 5376, width)

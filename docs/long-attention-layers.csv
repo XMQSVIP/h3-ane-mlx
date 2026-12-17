@@ -1,0 +1,8 @@
+layer,warm_up,first,mlx_ms,flash_ms,bf16_equal
+0,True,flash,4481.751,4961.932,True
+1,False,default,4651.687,4567.844,True
+2,False,flash,4734.456,4541.382,True
+3,False,default,4774.586,4659.756,True
+4,False,flash,4914.031,4684.757,True
+5,False,default,4938.494,4891.066,True
+6,False,flash,4846.007,4690.601,True

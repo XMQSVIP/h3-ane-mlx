@@ -42,6 +42,11 @@ def parser():
         help="Experiment with vectorized Q6 unpack and fused residuals on the 22-frame shape",
     )
     engine.add_argument(
+        "--flash-attention",
+        action="store_true",
+        help="Experimental dense Metal attention for the 5-second, 13,641-row shape",
+    )
+    engine.add_argument(
         "--native", action="store_true", help="Disable acceleration for this run"
     )
     render.add_argument("-o", "--output", type=Path, required=True)
@@ -49,6 +54,8 @@ def parser():
 
 
 def request(opts):
+    if opts.flash_attention and (opts.seconds != 5 or opts.smoke):
+        raise ValueError("--flash-attention requires --seconds 5")
     if opts.packed_q6 and not opts.smoke:
         raise ValueError("--packed-q6 currently requires --smoke")
     if opts.metal_q6 and not opts.smoke:
@@ -133,6 +140,8 @@ def render(opts):
     mode = "metal_q6" if opts.metal_q6 else "auto"
     if opts.packed_q6:
         mode = "packed_q6"
+    if opts.flash_attention:
+        mode = "flash_attention"
     code = run("native_requested" if opts.native else mode)
     if (
         code == 86

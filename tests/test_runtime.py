@@ -142,6 +142,35 @@ class CommandLine(TestCase):
             self.assertEqual(start.call_args.args[0][5], "metal_q6")
             self.assertEqual(start.call_args.args[0][6:], standard[2])
 
+    def test_flash_only_on_five_seconds(self):
+        for flags in ([], ["--smoke"], ["--seconds", "3"]):
+            with self.assertRaisesRegex(ValueError, "--seconds 5"):
+                request(self.opts("--flash-attention", *flags))
+        for flag in ("--native", "--packed-q6", "--metal-q6"):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                self.opts("--flash-attention", flag, "--seconds", "5")
+
+    def test_flash_mode_preserves_recipe_and_retry(self):
+        base = self.opts("--seconds", "5")
+        opts = self.opts("--seconds", "5", "--flash-attention")
+        self.assertEqual(request(opts), request(base))
+        with (
+            patch.object(paths, "check_host"),
+            patch.object(paths, "check_idle"),
+            patch(
+                "h3ane.__main__.subprocess.run",
+                return_value=SimpleNamespace(returncode=86),
+            ) as start,
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(render(opts), 86)
+            self.assertEqual(
+                [call.args[0][5] for call in start.call_args_list],
+                ["flash_attention", "accelerator_retry"],
+            )
+            for call in start.call_args_list:
+                self.assertEqual(call.args[0][6:], request(base)[2])
+
     def test_packed_requires_explicit_smoke_and_one_mode(self):
         with self.assertRaisesRegex(ValueError, "--smoke"):
             request(self.opts("--packed-q6", "--seconds", "5"))
