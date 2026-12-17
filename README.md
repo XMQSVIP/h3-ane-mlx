@@ -61,6 +61,8 @@ python3.12 -m venv .venv
 
 在 `render --seconds 5` 命令中加入 `--flash-attention`，可在 13,641 行、56 个头的形状下使用 H3 专用 Metal 注意力内核。保持默认 Q6 和 ANE 分工，回执中的 `flash_calls` 记录调用次数。详见[长序列测试及复测方法](docs/long-attention.md)。
 
+[三组分层复测](docs/long-balance.md)发现，开启专用注意力并提高 ANE 分工到 55.83% 后，完整层平均比默认方案多用 1.21% 的时间。五秒样本继续使用 52.90% 的分工。
+
 ## 工作原理
 
 1. 根据实际序列行数为 QKV 和 FC1 选择已编译的矩阵尺寸。CPU 预先解包 Q6，ANE 计算部分行，GPU 并行处理其余行。Metal 内核合并投影结果、LoRA 和激活。注意力仍计算完整序列。
