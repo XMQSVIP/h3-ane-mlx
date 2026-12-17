@@ -90,7 +90,11 @@ class Split:
 class Worker:
     mode = "join"
 
-    def __init__(self, rows, split, *, metal_q6=False):
+    def __init__(self, rows, split, *, metal_q6=False, packed_q6=False):
+        self.packed_q6 = packed_q6
+        self.fuse_adapter = packed_q6
+        self.fused_outputs = 0
+        assert not packed_q6 or (metal_q6 and (rows, split) == (2541, 1344))
         self.metal_q6 = metal_q6
         self.defer_join = metal_q6
         self.q6_calls = 0
@@ -173,11 +177,30 @@ class Worker:
     def gpu(self, base, x):
         if not self.metal_q6:
             return base(x)
-        from .steel import project
+        if self.packed_q6:
+            from .packed import project
 
-        y = project(base, x, bn=64 if x.shape[-1] == 14336 else 32)
+            y = project(base, x)
+        else:
+            from .steel import project
+
+            y = project(base, x, bn=64 if x.shape[-1] == 14336 else 32)
         self.q6_calls += 1
         return y
+
+    def packed_residual(self, layer, x, skip, idx, gate):
+        """For larger ranks, keep the original reduction order."""
+        if not self.fuse_adapter or getattr(layer, "lora_scales", None) != [1.0]:
+            return None
+        a, b = layer.lora_a[0], layer.lora_b[0]
+        if not 1 <= a.shape[0] <= 32 or a.dtype != x.dtype or b.dtype != x.dtype:
+            return None
+        from .packed import project
+
+        out = project(layer.base, x, residual=(x @ a.T, b, skip, idx, gate))
+        self.q6_calls += 1
+        self.fused_outputs += 1
+        return out
 
     def attention_output(self, layer, x):
         if not self.metal_q6 or getattr(layer, "lora_scales", None) != [1.0]:

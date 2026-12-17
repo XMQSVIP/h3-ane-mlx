@@ -37,6 +37,11 @@ def parser():
         help="Test tuned Q6 Metal kernels on the 22-frame shape",
     )
     engine.add_argument(
+        "--packed-q6",
+        action="store_true",
+        help="Experiment with vectorized Q6 unpack and fused residuals on the 22-frame shape",
+    )
+    engine.add_argument(
         "--native", action="store_true", help="Disable acceleration for this run"
     )
     render.add_argument("-o", "--output", type=Path, required=True)
@@ -44,6 +49,8 @@ def parser():
 
 
 def request(opts):
+    if opts.packed_q6 and not opts.smoke:
+        raise ValueError("--packed-q6 currently requires --smoke")
     if opts.metal_q6 and not opts.smoke:
         raise ValueError("--metal-q6 currently requires --smoke")
     output = opts.output.expanduser().absolute()
@@ -124,6 +131,8 @@ def render(opts):
         return subprocess.run(cmd, check=False).returncode
 
     mode = "metal_q6" if opts.metal_q6 else "auto"
+    if opts.packed_q6:
+        mode = "packed_q6"
     code = run("native_requested" if opts.native else mode)
     if (
         code == 86

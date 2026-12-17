@@ -15,6 +15,7 @@ from h3ane import paths, worker
 from h3ane.__main__ import exclusive, parser, request
 
 TAGS = ("current", "queue", "kernel", "both")
+PACKED_TAGS = ("current", "steel", "packed", "full")
 # Counterbalance position and the previous variant over every four layers.
 ORDERS = ((0, 1, 3, 2), (1, 2, 0, 3), (2, 3, 1, 0), (3, 0, 2, 1))
 
@@ -23,7 +24,9 @@ class Complete(BaseException):
     """Leave the engine without triggering a fallback render."""
 
 
-def measured(transformer, results, count):
+def measured(transformer, results, count, packed=False):
+    tags = PACKED_TAGS if packed else TAGS
+
     def run(w, b, x, mod, idx, rot):
         if x.shape != (1, 2541, 5376) or w.split != 1344:
             raise ValueError(
@@ -34,8 +37,14 @@ def measured(transformer, results, count):
         row = {}
         for index in ORDERS[(layer - 1) % 4]:
             w.count = 2 * layer
-            w.metal_q6 = index in (2, 3)
-            w.defer_join = index in (1, 3)
+            if packed:
+                w.metal_q6 = w.defer_join = index != 0
+                w.packed_q6 = index in (2, 3)
+                w.fuse_adapter = index == 3
+            else:
+                w.metal_q6 = index in (2, 3)
+                w.defer_join = index in (1, 3)
+            calls = w.fused_outputs
             mx.synchronize()
             start = time.perf_counter()
             y = transformer(w, b, x, mod, idx, rot)
@@ -45,7 +54,9 @@ def measured(transformer, results, count):
             digest = hashlib.sha256(
                 memoryview(mx.contiguous(y).view(mx.uint8)).cast("B")
             ).hexdigest()
-            row[TAGS[index]] = dict(ms=round(ms, 4), sha=digest)
+            row[tags[index]] = dict(ms=round(ms, 4), sha=digest)
+            if packed:
+                row[tags[index]]["fused_outputs"] = w.fused_outputs - calls
         if len({d["sha"] for d in row.values()}) != 1:
             raise ValueError(f"Layer {layer} outputs differ")
         print("Layer", layer, {tag: val["ms"] for tag, val in row.items()}, flush=True)
@@ -66,7 +77,9 @@ def bench(opts, folder):
         if name == "generate_staged":
             from h3ane import runtime
 
-            runtime.transformer = measured(runtime.transformer, results, opts.layers)
+            runtime.transformer = measured(
+                runtime.transformer, results, opts.layers, opts.packed
+            )
         return module
 
     args = parser().parse_args(
@@ -98,6 +111,11 @@ def bench(opts, folder):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument(
+        "--packed",
+        action="store_true",
+        help="Compare current, Steel, vectorized unpack, and fused residuals",
+    )
     cli.add_argument("--prompt", required=True)
     cli.add_argument("--seed", type=int, default=42)
     cli.add_argument(
@@ -114,7 +132,7 @@ def main():
         with opts.output.open("x") as f:
             rows = bench(opts, Path(temp))
             json.dump(rows, f, indent=2)
-    for tag in TAGS:
+    for tag in PACKED_TAGS if opts.packed else TAGS:
         dt = [r[tag]["ms"] for r in rows[1:]]
         wins = sum(r[tag]["ms"] < r["current"]["ms"] for r in rows[1:])
         print(tag, "mean ms", round(statistics.mean(dt), 2), "wins vs current", wins)

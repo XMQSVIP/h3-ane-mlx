@@ -142,6 +142,32 @@ class CommandLine(TestCase):
             self.assertEqual(start.call_args.args[0][5], "metal_q6")
             self.assertEqual(start.call_args.args[0][6:], standard[2])
 
+    def test_packed_requires_explicit_smoke_and_one_mode(self):
+        with self.assertRaisesRegex(ValueError, "--smoke"):
+            request(self.opts("--packed-q6", "--seconds", "5"))
+        for flag in ("--native", "--metal-q6"):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                self.opts("--smoke", "--packed-q6", flag)
+
+    def test_packed_preserves_inputs_and_native_retry(self):
+        opts = self.opts("--smoke", "--packed-q6")
+        reference = request(self.opts("--smoke"))
+        self.assertEqual(request(opts), reference)
+        with (
+            patch.object(paths, "check_host"),
+            patch.object(paths, "check_idle"),
+            patch(
+                "h3ane.__main__.subprocess.run",
+                return_value=SimpleNamespace(returncode=86),
+            ) as start,
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(render(opts), 86)
+            calls = [c.args[0] for c in start.call_args_list]
+            self.assertEqual([c[5] for c in calls], ["packed_q6", "accelerator_retry"])
+            for cmd in calls:
+                self.assertEqual(cmd[6:], reference[2])
+
     def test_metal_native_retry_does_not_reenable_experiment(self):
         with (
             patch.object(paths, "check_host"),
