@@ -30,12 +30,12 @@ def transformer(worker, b, x, modulation, idx, rotary):
     del z, h
     t = mx.fast.scaled_dot_product_attention(q, k, v, scale=a.scale)
     t = t.transpose(0, 2, 1, 3).reshape(1, n, 7168).astype(x.dtype)
-    x = row(x, idx, gate, a.out_proj(t), True)
+    x = row(x, idx, gate, worker.attention_output(a.out_proj, t), True)
     h = row(b.norm2(x), idx, sc2, sh2)
     mid = worker.project(b.mlp.fc1, h, worker.split, activate=True)
     m = b.mlp.fc2
     assert m.lora_scales == [1.0] and m.base.bits == 6 and mid.shape == (1, n, 14336)
-    y = m.base(mid)
+    y = worker.gpu(m.base, mid)
     u, v = m.lora_a[0], m.lora_b[0]
     low = mid @ u.T
     out = rank_add(y, low, v) if u.shape[0] <= 32 else y + low @ v.T
@@ -43,7 +43,7 @@ def transformer(worker, b, x, modulation, idx, rotary):
 
 
 @contextmanager
-def session(mod, record, data):
+def session(mod, record, data, *, metal_q6=False):
     worker = None
     disabled = False
     old_block = dit.TransformerBlock.__call__
@@ -58,6 +58,8 @@ def session(mod, record, data):
         nonlocal worker
         if worker is not None:
             data["projections"] = worker.count
+            if worker.metal_q6:
+                data["metal_q6_calls"] = worker.q6_calls
             worker.close()
             worker = None
 
@@ -75,7 +77,13 @@ def session(mod, record, data):
                 reason = "memory"
             try:
                 if not reason:
-                    worker = Worker(n, m)
+                    worker = Worker(
+                        n, m, metal_q6=metal_q6 and (frames, n, m) == (22, 2541, 1344)
+                    )
+                    if metal_q6:
+                        data["metal_q6"] = (
+                            "enabled" if worker.metal_q6 else "unsupported_shape"
+                        )
                     for width in (21504, 28672):
                         worker.load(m, 5376, width)
             except Exception as exc:

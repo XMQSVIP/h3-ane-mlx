@@ -1,7 +1,6 @@
 import ctypes as c
 import json
 import os
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -91,7 +90,10 @@ class Split:
 class Worker:
     mode = "join"
 
-    def __init__(self, rows, split):
+    def __init__(self, rows, split, *, metal_q6=False):
+        self.metal_q6 = metal_q6
+        self.defer_join = metal_q6
+        self.q6_calls = 0
         self.rows, self.split = rows, split
         self.slots = {}
         self.stager = Stager()
@@ -142,7 +144,7 @@ class Worker:
             self.slots[n] = (a, host)
         return self._project(layer, x, m, scale, activate)
 
-    def run(self, slot, x, w, ev):
+    def run(self, slot, x, w):
         m, d = x.shape
         n = w.shape[0]
         a, dest = self.slots[n]
@@ -155,7 +157,6 @@ class Worker:
             (m, n) == dest.shape and self.models[m, d, n] == slot and w.shape == (n, d)
         )
         times = np.empty(3, np.float64)
-        ev.set()
         if not self.lib.matmul(
             slot,
             m,
@@ -168,6 +169,23 @@ class Worker:
         ):
             raise RuntimeError("ANE matmul")
         return a, times
+
+    def gpu(self, base, x):
+        if not self.metal_q6:
+            return base(x)
+        from .steel import project
+
+        y = project(base, x, bn=64 if x.shape[-1] == 14336 else 32)
+        self.q6_calls += 1
+        return y
+
+    def attention_output(self, layer, x):
+        if not self.metal_q6 or getattr(layer, "lora_scales", None) != [1.0]:
+            return layer(x)
+        a, b = layer.lora_a[0], layer.lora_b[0]
+        if a.dtype != x.dtype or b.dtype != x.dtype or layer.base.bits != 6:
+            return layer(x)
+        return self.gpu(layer.base, x) + (x @ a.T) @ b.T
 
     def _project(self, layer, x, m, scale=1.0, activate=False):
         assert (
@@ -183,15 +201,21 @@ class Worker:
         pending = self.prefetch.submit(self.stager.cpu, weights, 24)
         xa = mx.contiguous(x[0, :m, :].astype(mx.float16))
         mx.async_eval(xa)
-        tail = layer.base(x[:, m:, :])
+        tail = self.gpu(layer.base, x[:, m:, :])
         u = x @ a.T
         mx.async_eval(tail, u)
         mx.eval(xa)
-        wh, cpu_s = pending.result()
-        job = self.pool.submit(self.run, slot, np.asarray(xa), wh, threading.Event())
-        mx.eval(tail, u)
-        host, times = job.result()
-        head = host
+        wh, _ = pending.result()
+        if self.defer_join:
+            # GPU work is already submitted. Let the downstream Metal join
+            # depend on it, instead of blocking the host again on tail and u.
+            # The next mx.eval(xa) depends on the previous join, so the
+            # corresponding host slot is never overwritten while still live.
+            head, _ = self.run(slot, np.asarray(xa), wh)
+        else:
+            job = self.pool.submit(self.run, slot, np.asarray(xa), wh)
+            mx.eval(tail, u)
+            head, _ = job.result()
         out = join(head, tail, u, b, activate)
         self.count += 1
         return out

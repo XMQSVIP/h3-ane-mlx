@@ -86,7 +86,7 @@ def message(data):
     print("[h3ane] " + json.dumps(data, ensure_ascii=False, sort_keys=True), flush=True)
 
 
-def bind(mod, native_reason=None):
+def bind(mod, native_reason=None, *, metal_q6=False):
     """Attach only to the runner imported in this worker."""
     if Path(mod.__file__).resolve() != RUNNER:
         raise RuntimeError("Unexpected H3 runner")
@@ -109,7 +109,7 @@ def bind(mod, native_reason=None):
             return raw(args, record, **kw)
         data.update(status="starting", frames=s["frames"])
         message(data)
-        with session(mod, record, data):
+        with session(mod, record, data, metal_q6=metal_q6):
             result = raw(args, record, **kw)
         data["status"] = (
             "accelerated"

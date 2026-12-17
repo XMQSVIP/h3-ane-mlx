@@ -39,7 +39,11 @@ def main(mode, args):
     sys.argv = [str(paths.RUNNER), *args]
     runner = load_module("generate_staged", paths.RUNNER)
     runner.MiniMaxH3TextEncoder = encoder
-    bind(runner, None if mode == "auto" else mode)
+    bind(
+        runner,
+        None if mode in ("auto", "metal_q6") else mode,
+        metal_q6=mode == "metal_q6",
+    )
     try:
         return int(runner.main() or 0)
     except AccelerationError as exc:

@@ -30,7 +30,13 @@ def parser():
     duration.add_argument(
         "--smoke", action="store_true", help="Run a 22-frame integration test"
     )
-    render.add_argument(
+    engine = render.add_mutually_exclusive_group()
+    engine.add_argument(
+        "--metal-q6",
+        action="store_true",
+        help="Test tuned Q6 Metal kernels on the 22-frame shape",
+    )
+    engine.add_argument(
         "--native", action="store_true", help="Disable acceleration for this run"
     )
     render.add_argument("-o", "--output", type=Path, required=True)
@@ -38,6 +44,8 @@ def parser():
 
 
 def request(opts):
+    if opts.metal_q6 and not opts.smoke:
+        raise ValueError("--metal-q6 currently requires --smoke")
     output = opts.output.expanduser().absolute()
     metrics = output.with_suffix(".metrics.json")
     if output.suffix.lower() != ".mp4":
@@ -115,7 +123,8 @@ def render(opts):
         ]
         return subprocess.run(cmd, check=False).returncode
 
-    code = run("native_requested" if opts.native else "auto")
+    mode = "metal_q6" if opts.metal_q6 else "auto"
+    code = run("native_requested" if opts.native else mode)
     if (
         code == 86
         and not opts.native

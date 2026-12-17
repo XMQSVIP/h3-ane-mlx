@@ -1,0 +1,14 @@
+layer,order,current_ms,queue_ms,kernel_ms,both_ms,identical_bf16
+0,both current kernel queue,530.391,528.0356,521.987,716.5211,True
+1,current queue both kernel,543.319,556.9316,559.0115,559.2073,True
+2,queue kernel current both,562.9886,573.4238,555.0901,554.4857,True
+3,kernel both queue current,553.3909,567.8109,584.3213,553.0229,True
+4,both current kernel queue,571.3661,582.511,554.6971,567.594,True
+5,current queue both kernel,602.6826,608.2199,585.9555,598.8093,True
+6,queue kernel current both,572.7208,575.3987,574.269,567.3009,True
+7,kernel both queue current,569.2286,572.9436,588.0675,568.6089,True
+8,both current kernel queue,570.6352,566.7108,552.3143,584.7777,True
+9,current queue both kernel,580.7779,575.718,570.4888,550.9028,True
+10,queue kernel current both,584.454,603.5427,570.7586,573.7909,True
+11,kernel both queue current,568.8464,560.6087,586.2194,556.6844,True
+12,both current kernel queue,559.2824,565.3059,553.1799,575.1239,True

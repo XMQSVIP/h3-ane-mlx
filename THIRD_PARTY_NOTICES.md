@@ -2,7 +2,7 @@
 
 - [VPIPE](https://github.com/tgo-app-dev/vpipe) inspired the division of work between the Apple Neural Engine and GPU. This project does not install VPIPE, import its code or redistribute its files.
 - The runner loads the locally installed Phosphene H3 engine and model files. Phosphene, the H3 runner, model weights and generated Core ML graphs are separate dependencies. No rights to these components are granted here.
-- [MLX](https://github.com/ml-explore/mlx/tree/v0.32.5) is the array runtime. Its Metal RMS normalization implementation was a reference for the normalization step in `h3ane/attention.py`. The upstream notice follows.
+- [MLX](https://github.com/ml-explore/mlx/tree/v0.32.5) is the array runtime. Its Metal RMS normalization implementation was a reference for the normalization step in `h3ane/attention.py`. The experimental Q6 path also compiles selected parts of the locally installed MLX Metal headers, including Steel and quantized.h, at runtime. The upstream notice follows.
 - [coremltools](https://github.com/apple/coremltools) is used to build Core ML graphs on the target Mac.
 
 ## MLX v0.32.5

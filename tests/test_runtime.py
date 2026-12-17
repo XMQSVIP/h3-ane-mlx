@@ -2,7 +2,7 @@
 
 import io
 import json
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -120,6 +120,43 @@ class CommandLine(TestCase):
         self.assertEqual(cmd[cmd.index("--first-frame") + 1], str(image.resolve()))
         self.assertNotIn("--chain-total-frames", cmd)
         self.assertEqual(cmd[cmd.index("--frames") + 1], "22")
+
+    def test_metal_is_explicit_and_preserves_the_recipe(self):
+        with self.assertRaisesRegex(ValueError, "--smoke"):
+            request(self.opts("--metal-q6"))
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            self.opts("--native", "--metal-q6", "--smoke")
+        standard = request(self.opts("--smoke"))
+        experiment = self.opts("--metal-q6", "--smoke")
+        self.assertEqual(standard, request(experiment))
+        with (
+            patch.object(paths, "check_host"),
+            patch.object(paths, "check_idle"),
+            patch(
+                "h3ane.__main__.subprocess.run",
+                return_value=SimpleNamespace(returncode=76),
+            ) as start,
+        ):
+            self.assertEqual(render(experiment), 76)
+            start.assert_called_once()
+            self.assertEqual(start.call_args.args[0][5], "metal_q6")
+            self.assertEqual(start.call_args.args[0][6:], standard[2])
+
+    def test_metal_native_retry_does_not_reenable_experiment(self):
+        with (
+            patch.object(paths, "check_host"),
+            patch.object(paths, "check_idle"),
+            patch(
+                "h3ane.__main__.subprocess.run",
+                return_value=SimpleNamespace(returncode=86),
+            ) as start,
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(render(self.opts("--metal-q6", "--smoke")), 86)
+            self.assertEqual(
+                [call.args[0][5] for call in start.call_args_list],
+                ["metal_q6", "accelerator_retry"],
+            )
 
     def test_sidecars_are_not_overwritten(self):
         for item in (self.video, self.metrics, self.video.with_suffix(".wav")):
