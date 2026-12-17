@@ -11,6 +11,7 @@ from .decode import grouped
 from .entry import AccelerationError, choose, message
 from .kernels import rank_add
 from .native import Worker
+from .vae_cache import MIN_AVAILABLE_GIB, model_session
 
 
 def transformer(worker, b, x, modulation, idx, rotary):
@@ -116,7 +117,7 @@ def session(mod, record, data, *, variant="auto"):
                         data[variant] = (
                             "enabled" if worker.flash_attention else "unsupported_shape"
                         )
-                    elif variant != "auto":
+                    elif variant not in ("auto", "reuse_vae"):
                         data[variant] = "enabled" if selected else "unsupported_shape"
                     for width in (21504, 28672):
                         worker.load(m, 5376, width)
@@ -152,8 +153,19 @@ def session(mod, record, data, *, variant="auto"):
         batch = min(4, chunks)
         try:
             model.decode_batch = 8
-            with grouped(batch) as events:
-                result = old_decode(model, *args, **kwargs)
+            reuse = variant == "reuse_vae" and chunks == 7
+            if reuse:
+                from minimax_h3_mlx.memory_plan import machine_memory
+
+                reuse = machine_memory()["available_gib"] >= MIN_AVAILABLE_GIB
+                data["reuse_vae"] = "enabled" if reuse else "streaming_low_memory"
+            with model_session(retain=reuse) as models:
+                with grouped(batch, models=models) as events:
+                    result = old_decode(model, *args, **kwargs)
+                if variant == "reuse_vae":
+                    data.update(
+                        vae_model_loads=models.loads, vae_model_hits=models.hits
+                    )
             calls = sum(len(e["ane_windows"]) for e in events)
             assert calls == 36 * 7 * chunks
             data.update(
@@ -169,6 +181,8 @@ def session(mod, record, data, *, variant="auto"):
             raise
         except Exception as exc:
             # 只重解码。原去噪输出仍在函数参数中，不重新抽样。
+            if variant == "reuse_vae":
+                data["reuse_vae"] = "fallback_native"
             data.update(vae="native", vae_reason="fallback_" + type(exc).__name__)
             message(data)
         finally:

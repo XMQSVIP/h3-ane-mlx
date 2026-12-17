@@ -39,7 +39,7 @@ def main(mode, args):
     sys.argv = [str(paths.RUNNER), *args]
     runner = load_module("generate_staged", paths.RUNNER)
     runner.MiniMaxH3TextEncoder = encoder
-    if mode in ("auto", "metal_q6", "packed_q6", "flash_attention"):
+    if mode in ("auto", "metal_q6", "packed_q6", "flash_attention", "reuse_vae"):
         bind(runner, variant=mode)
     else:
         bind(runner, mode)

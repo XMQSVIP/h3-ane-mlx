@@ -63,6 +63,10 @@ python3.12 -m venv .venv
 
 [三组分层复测](docs/long-balance.md)发现，开启专用注意力并提高 ANE 分工到 55.83% 后，完整层平均比默认方案多用 1.21% 的时间。五秒样本继续使用 52.90% 的分工。
 
+## 五秒 VAE 模型复用实验
+
+在独立项目的 `render --seconds 5` 中加 `--reuse-vae`，让 4 段和 3 段两批解码共用 36 个 Core ML 前馈模型。仅在这次视频解码期间保留，完成或异常退出时释放。内存不足时按层流式处理。查看回执中的 `reuse_vae`、`vae_model_loads` 与 `vae_model_hits`。另有[使用既有去噪结果的批量复测方法及计时](docs/vae-cache.md)。
+
 ## 工作原理
 
 1. 根据实际序列行数为 QKV 和 FC1 选择已编译的矩阵尺寸。CPU 预先解包 Q6，ANE 计算部分行，GPU 并行处理其余行。Metal 内核合并投影结果、LoRA 和激活。注意力仍计算完整序列。

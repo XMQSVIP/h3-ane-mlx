@@ -47,6 +47,11 @@ def parser():
         help="Experimental dense Metal attention for the 5-second, 13,641-row shape",
     )
     engine.add_argument(
+        "--reuse-vae",
+        action="store_true",
+        help="Keep Core ML VAE models across the two five-second decode groups",
+    )
+    engine.add_argument(
         "--native", action="store_true", help="Disable acceleration for this run"
     )
     render.add_argument("-o", "--output", type=Path, required=True)
@@ -54,6 +59,8 @@ def parser():
 
 
 def request(opts):
+    if opts.reuse_vae and (opts.seconds != 5 or opts.smoke):
+        raise ValueError("--reuse-vae requires --seconds 5")
     if opts.flash_attention and (opts.seconds != 5 or opts.smoke):
         raise ValueError("--flash-attention requires --seconds 5")
     if opts.packed_q6 and not opts.smoke:
@@ -142,6 +149,8 @@ def render(opts):
         mode = "packed_q6"
     if opts.flash_attention:
         mode = "flash_attention"
+    if opts.reuse_vae:
+        mode = "reuse_vae"
     code = run("native_requested" if opts.native else mode)
     if (
         code == 86

@@ -9,7 +9,7 @@ from minimax_h3_mlx.vae_stream import _StreamedViTBlock
 from minimax_h3_mlx.video_vae import VideoVAE
 from mlx.utils import tree_flatten, tree_unflatten
 
-from .native import Split
+from .vae_cache import model_session
 
 
 class WindowQueue:
@@ -42,10 +42,22 @@ class WindowQueue:
 
 
 @contextmanager
-def grouped(batch=4):
+def grouped(batch=4, *, models=None):
+    if models is None:
+        with model_session(retain=False) as stream:
+            with grouped(batch, models=stream) as events:
+                yield events
+        return
+    with models.use():
+        with _grouped(batch, models) as events:
+            yield events
+
+
+@contextmanager
+def _grouped(batch, models):
     original = VideoVAE._decoded_pieces
     saved = _StreamedViTBlock.__call__
-    api = Split()
+    api = models.api
     log = []
 
     def pieces(self, z, num_chunks):
@@ -72,7 +84,7 @@ def grouped(batch=4):
             )
             assert compute == mx.float16 and x.dtype == mx.float32
             if i == 0:
-                next_weight = load.submit(api.load, i)
+                next_weight = load.submit(models.load, i)
             mx.eval(x, *rotary)
             net = self._factory()
             weights = self._stream.weights(i)
@@ -80,7 +92,7 @@ def grouped(batch=4):
             net.update(tree_unflatten(list(weights.items())))
             loading = next_weight.result()
             if i < 35:
-                next_weight = load.submit(api.load, i + 1)
+                next_weight = load.submit(models.load, i + 1)
             start = api.clock()
             pending = []
             gpu = []
@@ -125,7 +137,7 @@ def grouped(batch=4):
                 outputs[s] = out
             result = mx.concatenate(outputs, axis=0)
             mx.eval(result)
-            api.api.unload(i)
+            models.finished(i)
             end = api.clock()
             log.append(
                 dict(
@@ -157,5 +169,3 @@ def grouped(batch=4):
             _StreamedViTBlock.__call__ = saved
             load.shutdown(wait=True)
             worker.shutdown(wait=True)
-            for k in range(36):
-                api.api.unload(k)
